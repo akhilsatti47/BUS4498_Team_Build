@@ -246,7 +246,7 @@ async function handle(request: Request): Promise<Response> {
     return json(200, { ok: true, status: "paused", reasons: ["A signed-in reviewer has paused BetBrief."], dry_run: dryRun, ...usage(Date.now() - started) });
   }
 
-  if (body.action !== undefined && body.action !== "research" && body.action !== "draft" && body.action !== "review" && body.action !== "controls") {
+  if (body.action !== undefined && body.action !== "" && body.action !== "research" && body.action !== "draft" && body.action !== "review" && body.action !== "controls") {
     return json(400, { ok: false, status: "validation_failed", reasons: ["Use the supported agent action."], dry_run: dryRun, ...usage(Date.now() - started) });
   }
   if (body.action === "research") {
