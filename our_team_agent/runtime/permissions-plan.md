@@ -11,13 +11,13 @@ Written in plain words with the BUS 4498 Agent Builder Kit. Our AI assistant bui
 | # | Action |
 |---|---|
 | 1 | Validate complete requests against the approved rules. |
-| 2 | Retrieve public matchup information from NFL.com, ESPN.com, and weather.gov; save sourced evidence and draft a report marked Pending Human Review. |
+| 2 | Retrieve public matchup information from the weather.gov API, The Odds API, Sleeper API, and nflverse data on GitHub; save sourced evidence and draft a report marked Pending Human Review. |
 
 ## 2. May, with a limit
 
 | # | What | The limit | Kind | Who can change it |
 |---|---|---|---|---|
-| 1 | Use only the approved sources. | Allow up to 180 seconds and 8 tool calls per research pass | A number a reviewer can change in the app | A signed-in reviewer, in the app, with a reason |
+| 1 | Run research retrieval for one pass. | 180 seconds and 8 external tool calls per research pass; retries count toward both limits | A number a reviewer can change in the app | A signed-in reviewer, in the app, with a reason |
 
 ## 3. Ask first (hold for a person)
 
@@ -32,6 +32,17 @@ Written in plain words with the BUS 4498 Agent Builder Kit. Our AI assistant bui
 |---|---|---|
 | 1 | Place bets, access betting accounts, or handle payment information. | Code |
 | 2 | Release a report without recorded human approval. | Code and a database rule |
+| 3 | Read or request a source URL that is not on the approved source URL allowlist. | Code checks the URL before every request and validates every redirect before following it |
+
+The approved source URL allowlist is limited to these HTTPS URL prefixes:
+
+- `https://api.weather.gov/` — weather.gov API
+- `https://api.the-odds-api.com/v4/sports/americanfootball_nfl/` — The Odds API NFL endpoints
+- `https://api.sleeper.app/v1/players/nfl` — Sleeper NFL player list
+- `https://github.com/nflverse/nflverse-data/releases/` — nflverse data releases
+- `https://release-assets.githubusercontent.com/` — only as a redirect destination for an asset reached from an approved nflverse release URL; validate that redirect as part of the same approved release download
+
+The code rejects every other URL and every redirect destination that fails these checks. It does not follow a redirect first and check afterward.
 
 ## 5. Who signs off
 

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10241f">
+  <meta name="description" content="BetBrief organizes NFL matchup research with visible sources, uncertainty, and human review.">
+  <title>BetBrief | Matchup research</title>
+  <link rel="stylesheet" href="./app.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="BetBrief home"><span class="brand-mark" aria-hidden="true">B</span><span>BETBRIEF</span></a>
+      <div class="topbar-right"><span class="live-dot" aria-hidden="true"></span><span id="session-label">Private research desk</span><button id="sign-out" class="quiet-button hidden" type="button">Sign out</button></div>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">NFL MATCHUP RESEARCH</p>
+          <h1>Clear evidence.<br><span>Human judgment.</span></h1>
+          <p class="hero-text">Bring a matchup question. BetBrief organizes the request and shows what is known, what is uncertain, and what needs a person to review it.</p>
+          <div class="safety-note"><span class="shield" aria-hidden="true">✓</span><span>BetBrief never places bets or accesses betting accounts.</span></div>
+        </div>
+        <aside class="hero-card" aria-label="Research principles">
+          <div class="card-spark" aria-hidden="true">✳</div><p class="eyebrow">THE BETBRIEF STANDARD</p>
+          <p class="hero-card-title">Every claim<br>needs a source.</p><div class="mini-rule"></div>
+          <p class="hero-card-copy">Unclear evidence stays visible. A person reviews every report before it is shared.</p>
+          <div class="card-footer"><span>01</span><span>Sources · uncertainty · review</span></div>
+        </aside>
+      </section>
+      <section id="setup-banner" class="notice hidden" role="status"><strong>Setup needed</strong><span id="setup-message"></span></section>
+      <section id="sign-in-panel" class="workspace-card">
+        <div class="section-heading"><div><p class="eyebrow">TEAM ACCESS</p><h2>Sign in to your research desk</h2></div><span class="status-chip">PRIVATE</span></div>
+        <p class="muted">Use an account provisioned by your team. This page does not create accounts.</p>
+        <form id="sign-in-form" class="sign-in-form">
+          <label>Email address<input id="login-email" name="email" type="email" autocomplete="username" required></label>
+          <label>Password<input id="login-password" name="password" type="password" autocomplete="current-password" required></label>
+          <button class="primary-button" type="submit">Sign in <span aria-hidden="true">→</span></button>
+        </form>
+        <p id="sign-in-status" class="form-status" aria-live="polite"></p>
+      </section>
+      <section id="app-panel" class="workspace-grid hidden">
+        <section class="workspace-card request-card">
+          <div class="section-heading"><div><p class="eyebrow">T01 · DEFINE A REQUEST</p><h2 id="form-heading">Start a matchup request</h2></div><span class="step-mark">01 / 05</span></div>
+          <p class="muted">Choose the matchup and question. After validation, gather sourced evidence for the request.</p>
+          <form id="request-form">
+            <div class="field-pair">
+              <label>First team<select id="team-a" name="team_a" required></select></label>
+              <label>Second team<select id="team-b" name="team_b" required></select></label>
+            </div>
+            <div class="field-pair">
+              <label>Game date<input id="game-date" name="game_date" type="date" required></label>
+              <label>Analysis type<select id="analysis-category" name="analysis_category" required><option value="">Choose one</option><option value="game_winner">Game winner</option><option value="spread">Point spread</option><option value="game_total">Game total</option></select></label>
+            </div>
+            <label>Research question<textarea id="research-question" name="research_question" rows="4" required placeholder="What would you like the report to compare or explain?"></textarea><span class="field-hint">Ask for sourced analysis. BetBrief cannot place bets or promise an outcome.</span></label>
+            <label>Contact or delivery destination<input id="contact-destination" name="contact_destination" type="text" required placeholder="Use a test contact for the class demo"><span class="field-hint">Reports and updates appear in your signed-in research desk.</span></label>
+            <div class="form-actions"><button id="submit-request" class="primary-button" type="submit">Validate request <span aria-hidden="true">→</span></button><button id="cancel-edit" class="quiet-button hidden" type="button">Cancel correction</button></div>
+          </form>
+          <p id="request-status" class="form-status" aria-live="polite"></p>
+        </section>
+        <aside class="workspace-card history-card">
+          <div class="section-heading"><div><p class="eyebrow">YOUR REQUESTS</p><h2>Research activity</h2></div><button id="refresh-requests" class="icon-button" type="button" aria-label="Refresh requests">↻</button></div>
+          <p class="muted small">Only requests connected to your signed-in account appear here.</p>
+          <div id="request-list" class="request-list" aria-live="polite"><p class="empty-state">Sign in to see your requests.</p></div>
+        </aside>
+      </section>
+      <section id="team-controls" class="workspace-card team-controls hidden">
+        <div class="section-heading"><div><p class="eyebrow">TEAM SAFETY & MEMORY</p><h2>Controls and lessons</h2></div><button id="refresh-controls" class="icon-button" type="button" aria-label="Refresh controls">↻</button></div>
+        <p id="controls-status" class="muted small" aria-live="polite">Loading team settings…</p>
+        <div id="controls-content"></div>
+      </section>
+      <section class="principles-row" aria-label="How BetBrief works">
+        <article><span class="principle-number">01</span><h3>Ask a clear question</h3><p>Start with the teams, date, and type of analysis.</p></article>
+        <article><span class="principle-number">02</span><h3>Keep uncertainty visible</h3><p>Missing or conflicting information is not guessed.</p></article>
+        <article><span class="principle-number">03</span><h3>A person reviews</h3><p>Reports wait for human approval before delivery.</p></article>
+      </section>
+    </main>
+    <footer><span>BETBRIEF · Team Jit</span><span>Research support only · No betting or betting-account access</span></footer>
+  </div>
+</body>
+</html>

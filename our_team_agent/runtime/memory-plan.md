@@ -6,9 +6,12 @@ Written in plain words with the BUS 4498 Agent Builder Kit. Our AI assistant des
 
 | # | What | Kind | Where it lives | Who can change it | When it expires |
 |---|---|---|---|---|---|
-| 1 | Approved source list, task workflow, validation rules, and report requirements | Knowledge it reads | A file only we change | Only the builders | Never |
-| 2 | Requests, evidence with source links and timestamps, drafts, review decisions, and delivery status | What happened | A table the agent writes | The agent itself | After a date or deadline |
-| 3 | Lessons confirmed from human report reviews | Lessons it learns | A lessons table the agent writes | The agent, from a trusted outcome | When a newer record replaces it |
+| 1 | Approved source list, allowed URL prefixes, task workflow, validation rules, and report requirements | Knowledge it reads | A file only we change | Only the builders | Never |
+| 2 | Saved source responses: The Odds API result for each event and market; the latest Sleeper NFL player snapshot; and the selected nflverse statistics release/files | Cached public evidence | Supabase tables or storage, with source URL, fetched time, provider update/release time when available, and request/event identifiers | The agent itself | Odds stay with the request as evidence and are not reused as current odds for a later request; replace the Sleeper snapshot no more than once per day; replace nflverse data when a newer approved release is selected |
+| 3 | Requests, evidence with source links and timestamps, drafts, review decisions, and delivery status | What happened | A table the agent writes | The agent itself | After a date or deadline |
+| 4 | Lessons confirmed from human report reviews | Lessons it learns | A lessons table the agent writes | The agent, from a trusted outcome | When a newer record replaces it |
+
+The agent reuses a saved Odds API response for the same event and market within a request instead of spending credits on a duplicate call. It reads the saved Sleeper snapshot during the day and fetches a new full list no more than once per day. Record provider timestamps and retrieval times so old evidence is never presented as fresh.
 
 ## Lessons it learns
 

@@ -7,7 +7,7 @@ Written in plain words with the BUS 4498 Agent Builder Kit. Our AI assistant tur
 - GitHub repository: https://github.com/akhilsatti47/BUS4498_Team_Build
 - Our agent’s folder: `our_team_agent` (our plans are in `our_team_agent/runtime/`)
 - Supabase project: https://uamorxhlthpqcynrdxrd.supabase.co
-- Owner of the repository and the Supabase project: AKhil
+- Owner of the repository and the Supabase project: Akhil
 - Teammate: Purajit, a collaborator on GitHub and a Developer in the Supabase organization
 - We say “I’m working on it” and “pushed” in: Our Group Chat.. One of us works at a time.
 
@@ -27,9 +27,12 @@ Requesters can view their own requests and delivered reports. The assigned Team 
 
 | # | Tool or application | What the agent uses it for | What it does with it | Most sensitive data it touches | How it connects |
 |---|---|---|---|---|---|
-| 1 | NFL.com | Reads public stats and injury reports | Reads from it | Public | Not sure yet |
-| 2 | ESPN.com | Reads public stats, injury reports, and odds | Reads from it | Public | Not sure yet |
-| 3 | weather.gov | Reads public forecasts for the game location and time | Reads from it | Public | Not sure yet |
+| 1 | weather.gov API | Reads public forecasts for the confirmed game location and time | Makes read-only HTTPS requests | Public | No key |
+| 2 | The Odds API | Reads NFL odds for the requested market and US region, including sportsbook and update time | Makes read-only HTTPS requests and saves each response for reuse; stay within the free plan’s 500-credit monthly allowance; no paid usage | Public odds; API key | API key stored only in Supabase Secrets |
+| 3 | Sleeper API | Reads NFL player injury statuses | Reads the full NFL players list at most once per day and saves the snapshot for reuse | Public player status data | No key |
+| 4 | nflverse data on GitHub | Reads published NFL team and player statistics files | Reads and saves the selected release/file with its source and update information | Public | No key |
+
+The code may request URLs only from the approved source URL allowlist in `runtime/permissions-plan.md`, including validating each redirect before following it.
 
 ## Files people upload
 

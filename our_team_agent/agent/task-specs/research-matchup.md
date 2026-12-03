@@ -27,7 +27,7 @@
 ### Input 3
 
 - **Input name:** Approved Research Configuration
-- **What it contains:** A team-maintained record of approved source domains, tool permissions, evidence requirements, and research-pass count. The approved sources are NFL.com, ESPN.com, and weather.gov. Public access must be confirmed before implementation.
+- **What it contains:** A team-maintained record of approved source domains, tool permissions, evidence requirements, and research-pass count. The approved sources are the weather.gov API, The Odds API, Sleeper API, and nflverse data on GitHub. Their allowed URL prefixes and redirect checks are listed in `our_team_agent/runtime/permissions-plan.md`.
 - **Source:** Team Jit, maintained by Purajit Ghosh and Akhil Satti.
 
 ## 3. Tool Permissions and Boundaries
@@ -44,7 +44,7 @@
 - **Tool name:** retrieve_statistics
 - **Tool type:** Python script performing read-only web requests.
 - **Supports these permitted subtasks:** Retrieve Statistics; Assess Evidence.
-- **Allowed use:** Read publicly accessible NFL.com and ESPN.com statistics and matchup pages for the requested teams and relevant players. Return statistics with season, date range, sample size, source URL, and retrieval timestamp.
+- **Allowed use:** Read approved nflverse NFL team and player statistics files from GitHub for the requested teams and relevant players. Return statistics with season, date range, sample size, release/update information, source URL, and retrieval timestamp. Save and reuse the selected file until a newer approved release is chosen.
 - **Prohibited use:** Retrieve private records, bypass access restrictions, alter source data, or research unrelated matchups.
 - **Approval required:** None within the allowed use.
 - **Timeout per call:** 30 seconds.
@@ -56,7 +56,7 @@
 - **Tool name:** retrieve_injuries
 - **Tool type:** Python script performing read-only web requests.
 - **Supports these permitted subtasks:** Retrieve Injuries; Assess Evidence.
-- **Allowed use:** Read publicly accessible NFL.com injury reports and ESPN.com injury or matchup reporting for players relevant to the request. Return the reported designation, report date, source URL, and retrieval timestamp.
+- **Allowed use:** Read the saved daily snapshot from Sleeper’s public NFL players endpoint for relevant players. Fetch the full list no more than once per day and reuse the saved snapshot. Return `injury_status` and `news_updated` when present, source URL, and retrieval timestamp; record absent report/update dates as unavailable rather than inventing them.
 - **Prohibited use:** Access private medical information, infer an unreported diagnosis, or treat an uncertain player designation as confirmed participation.
 - **Approval required:** None within the allowed use.
 - **Timeout per call:** 30 seconds.
@@ -68,7 +68,7 @@
 - **Tool name:** retrieve_odds
 - **Tool type:** Python script performing read-only web requests.
 - **Supports these permitted subtasks:** Retrieve Odds; Assess Evidence.
-- **Allowed use:** Read publicly displayed odds on ESPN.com NFL matchup pages when available. Return the market, line or price, sportsbook attribution when provided, source update time when available, source URL, and retrieval timestamp.
+- **Allowed use:** Query The Odds API for the requested NFL event, US region, and market only. Store and reuse each response for the same event and market in the request to avoid duplicate credit use. Return market, line or price, sportsbook title, provider `last_update`, source URL, retrieval timestamp, and available credit-usage headers. Keep use within the free plan’s 500-credit monthly allowance; the key is stored only in Supabase Secrets and paid usage is not allowed.
 - **Prohibited use:** Sign in to betting accounts, submit wagers, move money, purchase data, or represent an unattributed or undated quote as a verified current betting price.
 - **Approval required:** None within the allowed use.
 - **Timeout per call:** 30 seconds.
@@ -78,16 +78,16 @@
 ### Tool 4
 
 - **Tool name:** retrieve_weather
-- **Tool type:** Python script performing read-only web requests.
+- **Tool type:** Python script performing read-only HTTPS requests to the weather.gov API.
 - **Supports these permitted subtasks:** Retrieve Weather; Assess Evidence.
-- **Allowed use:** Read publicly accessible weather.gov forecasts for the confirmed game location and relevant game time. Return forecast timing, temperature, wind, precipitation, source update time when available, source URL, and retrieval timestamp.
+- **Allowed use:** Read weather.gov API forecasts for the confirmed game location and relevant game time. Return forecast timing, temperature, wind, precipitation, provider update time when available, source URL, and retrieval timestamp. No API key is required.
 - **Prohibited use:** Present a forecast for a different location or date as applicable, infer a forecast beyond the available forecast period, or claim weather affects an indoor game without evidence about venue conditions.
 - **Approval required:** None within the allowed use.
 - **Timeout per call:** 30 seconds.
 - **Maximum retries per call:** 1.
 - **Retry conditions and failure response:** Retry temporary connection failures, rate-limit responses, or server errors within task-wide limits after a two-second or permitted source-requested wait. Record unavailable forecasts and their effect on the analysis. Hand off if missing weather evidence prevents a supported answer.
 
-All retrieval tools return evidence to the current research task only. They do not modify external records or send messages. Tool failures, including failed retries, remain in the evidence log.
+All retrieval tools use only HTTPS URL prefixes approved in `our_team_agent/runtime/permissions-plan.md`; code checks each URL before requesting it and validates every redirect before following it. They return evidence to the current research task only, do not modify external records or send messages, and retain failures, including failed retries, in the evidence log.
 
 ## 4. How the Agent Should Reason
 
