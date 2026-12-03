@@ -5,7 +5,7 @@ description: Research a validated NFL matchup for BetBrief using only its approv
 
 # BetBrief Matchup Research
 
-Use this skill for T03 after T02 has validated a BetBrief request. Its purpose is to gather relevant public evidence and explain gaps so the requester and human reviewer can evaluate the matchup. It does not recommend or place a wager.
+Use this skill for T03 after T02 has validated a BetBrief request. Its purpose is to gather relevant public evidence and explain gaps so the requester and human reviewer can evaluate the matchup. It helps the requester evaluate the matchup with sourced evidence and uncertainty; it does not place bets.
 
 ## Inputs and limits
 
