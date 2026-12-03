@@ -1,5 +1,10 @@
 const MODEL = "claude-haiku-4-5-20251001";
-const TEST_MODELS = new Set(["claude-haiku-4-5-20251001", "claude-sonnet-5"]);
+const TEST_MODELS = new Set([
+  "claude-haiku-4-5-20251001",
+  "claude-sonnet-5",
+  "claude-haiku-5-5",
+  "claude-sonnet-5-5",
+]);
 const API_URL = "https://api.anthropic.com/v1/messages";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
