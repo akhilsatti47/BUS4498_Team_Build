@@ -67,7 +67,7 @@ export async function handleDraft(request, body, admin, started) {
   const dryRun = body.dry_run === true;
   const model = dryRun && typeof body.model === "string" && TEST_MODELS.has(body.model) ? body.model : MODEL;
   if (body.model !== undefined && (!dryRun || !TEST_MODELS.has(String(body.model)))) {
-    return reply(400, { ok: false, status: "held", reasons: ["Only Claude Haiku 4.5 or Claude Sonnet 5 may be selected for a dry-run comparison."], dry_run: dryRun }, started);
+    return reply(400, { ok: false, status: "held", reasons: ["Only an allowlisted model may be selected for a dry-run comparison."], dry_run: dryRun }, started);
   }
   const id = typeof body.request_id === "string" && /^[0-9a-f-]{36}$/i.test(body.request_id) ? body.request_id : "";
   if (!id) return reply(400, { ok: false, status: "held", reasons: ["A valid request ID is required."], dry_run: dryRun }, started);
