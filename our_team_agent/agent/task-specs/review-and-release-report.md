@@ -35,7 +35,7 @@ This task also handles insufficient-evidence handoffs from T03 and drafting fail
 - **Contents and format:** A research handoff note or Drafting Exception Record identifying the failure, available evidence, unresolved questions, and reason for escalation. Required when the case arrives through an exception path.
 - **Source:** T03 Research Matchup or T04 Draft Research Report.
 
-- **If a required input is missing or invalid:** Do not approve or release the report. Record the missing information and notify the team coordinator. The reviewer may request the one permitted additional research pass if T03 can resolve the problem within its existing permissions. Otherwise, close the run with an explanation. A missing draft is acceptable for reviewing an exception but not for approving a report.
+- **If a required input is missing or invalid:** Do not approve or release the report. Record the missing information for the assigned reviewer. The reviewer may request the one permitted additional research pass if T03 can resolve the problem within its existing permissions. Otherwise, close the run with an explanation. A missing draft is acceptable for reviewing an exception but not for approving a report.
 
 ## 3. Outputs
 
@@ -56,8 +56,8 @@ This task also handles insufficient-evidence handoffs from T03 and drafting fail
 ### Output 3
 
 - **Output name:** Review Closure Record
-- **Contents and format:** A structured record containing the request ID, status Closed — Unable to Complete or Closed — Review Deadline Expired, the reason, unresolved issues, responsible coordinator or reviewer, closure timestamp, and confirmation that an explanation was delivered.
-- **Next task or recipient:** Research requester and team coordinator.
+- **Contents and format:** A structured record containing the request ID, status Closed — Unable to Complete or Closed — Review Deadline Expired, the reason, unresolved issues, responsible reviewer, closure timestamp, and confirmation that an explanation was delivered.
+- **Next task or recipient:** Research requester and assigned reviewer.
 - **Complete when:** The unsuccessful closure is recorded and the requester receives an explanation. No report is labeled approved or successfully completed.
 
 ## 4. Planned Tools
@@ -73,4 +73,4 @@ This task also handles insufficient-evidence handoffs from T03 and drafting fail
 - **Task timeout:** Human response deadline of one business day after each review assignment, including a revised report returned for review.
 - **Maximum retries:** Not applicable — manual task.
 - **Retry only when:** Not applicable.
-- **On timeout, exhausted retries, or an error that cannot be retried:** The team coordinator records the unresolved review or delivery error. If the reviewer misses the deadline, the coordinator completes a Review Closure Record and notifies the requester. If delivery fails, retain the approval record but mark delivery as incomplete. Verify whether the recipient received the report before arranging another manual delivery, preventing duplicate releases. If delivery remains impossible, record the failure and close the run without claiming successful delivery.
+- **On timeout, exhausted retries, or an error that cannot be retried:** The assigned reviewer records the unresolved review or delivery error. If the reviewer misses the deadline, the system marks the item overdue for reviewer action and the assigned reviewer completes a Review Closure Record and notifies the requester. If delivery fails, retain the approval record but mark delivery as incomplete. Verify whether the recipient received the report before arranging another manual delivery, preventing duplicate releases. If delivery remains impossible, record the failure and close the run without claiming successful delivery.

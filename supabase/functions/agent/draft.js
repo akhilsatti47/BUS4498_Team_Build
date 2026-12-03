@@ -75,20 +75,16 @@ export async function handleDraft(request, body, admin, started) {
   const teamRole = roleOf(user);
 
   const requestResult = await admin.from("requests")
-    .select("id,requester_id,assigned_coordinator_id,assigned_reviewer_id,team_a,team_b,game_date,research_question,analysis_category,status")
+    .select("id,requester_id,assigned_reviewer_id,team_a,team_b,game_date,research_question,analysis_category,status")
     .eq("id", id).maybeSingle();
   if (requestResult.error || !requestResult.data) {
     return reply(404, { ok: false, status: "held", reasons: ["That request was not found."], dry_run: dryRun }, started);
   }
   const req = requestResult.data;
   const isRequester = req.requester_id === user.id;
-  const isCoordinator = teamRole === "coordinator" && req.assigned_coordinator_id === user.id;
   const isReviewer = teamRole === "reviewer" && req.assigned_reviewer_id === user.id;
-  if (!isRequester && !isCoordinator && !isReviewer) {
+  if (!isRequester && !isReviewer) {
     return reply(403, { ok: false, status: "held", reasons: ["Only the requester or an assigned team reviewer can request a report."], dry_run: dryRun }, started);
-  }
-  if (teamRole === "coordinator" && !isRequester && req.assigned_coordinator_id !== user.id) {
-    return reply(403, { ok: false, status: "held", reasons: ["Only the assigned coordinator can draft from this request."], dry_run: dryRun }, started);
   }
   if (teamRole === "reviewer" && !isRequester && req.assigned_reviewer_id !== user.id) {
     return reply(403, { ok: false, status: "held", reasons: ["Only the assigned reviewer can open this request’s draft."], dry_run: dryRun }, started);
@@ -101,7 +97,7 @@ export async function handleDraft(request, body, admin, started) {
     if (saved.data?.status === "pending_review" || saved.data?.status === "approved") {
       return reply(200, { ok: true, request_id: id, status: saved.data.status, reused: true, draft: saved.data, dry_run: dryRun }, started);
     }
-    return reply(403, { ok: false, status: "held", reasons: ["Only the assigned coordinator can create or retry a draft."], dry_run: dryRun }, started);
+    return reply(403, { ok: false, status: "held", reasons: ["Only the assigned reviewer can create or retry a draft."], dry_run: dryRun }, started);
   }
 
   let priorDraft = null;
@@ -284,7 +280,7 @@ export async function handleDraft(request, body, admin, started) {
         usage: { model: prior.data.model || MODEL, input_tokens: prior.data.input_tokens || 0, output_tokens: prior.data.output_tokens || 0 } }, started);
     }
     const updated = await admin.from("requests").update({ status: "pending_review" }).eq("id", id);
-    if (updated.error) return reply(503, { ok: false, request_id: id, status: "held", reasons: ["The saved draft needs a coordinator to reconcile its review status."], dry_run: false }, started);
+    if (updated.error) return reply(503, { ok: false, request_id: id, status: "held", reasons: ["The saved draft needs the assigned reviewer to reconcile its review status."], dry_run: false }, started);
     return reply(200, { ok: true, request_id: id, status: "pending_review", reused: false,
       ...(isRequester ? {} : { draft: inserted.data }), dry_run: false,
       usage: { model, input_tokens: inputTokens, output_tokens: outputTokens } }, started);

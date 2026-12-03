@@ -18,7 +18,7 @@ export async function handleControls(request, body, admin, started) {
   const user = identity.data?.user;
   if (identity.error || !user) return reply(401, { ok: false, status: "held", reasons: ["Your sign-in could not be verified."], dry_run: false }, started);
   const role = String(user.app_metadata?.betbrief_role || "");
-  if (!['coordinator', 'reviewer'].includes(role) && String(body.intent || "get") !== "report_problem") return reply(403, { ok: false, status: "held", reasons: ["Team controls are limited to authorized team accounts."], dry_run: false }, started);
+  if (role !== 'reviewer' && String(body.intent || "get") !== "report_problem") return reply(403, { ok: false, status: "held", reasons: ["Team controls are limited to the assigned reviewer."], dry_run: false }, started);
   const isReviewer = role === 'reviewer';
   const intent = String(body.intent || "get");
 
@@ -70,12 +70,12 @@ export async function handleControls(request, body, admin, started) {
     const note = typeof body.note === "string" ? body.note.trim() : "";
     if (!/^[0-9a-f-]{36}$/i.test(requestId) || !/^[0-9a-f-]{36}$/i.test(draftId) || note.length < 3 || note.length > 2000) return reply(400, { ok: false, status: "held", reasons: ["Choose a report version and describe the problem in 3 to 2,000 characters."], dry_run: false }, started);
     const [requestRow, draftRow, releaseRow] = await Promise.all([
-      admin.from("requests").select("id,requester_id,assigned_coordinator_id,assigned_reviewer_id").eq("id", requestId).maybeSingle(),
+      admin.from("requests").select("id,requester_id,assigned_reviewer_id").eq("id", requestId).maybeSingle(),
       admin.from("report_drafts").select("id,request_id,requester_id,status").eq("id", draftId).maybeSingle(),
       admin.from("report_releases").select("id,status,delivery_on_hold").eq("request_id", requestId).eq("report_draft_id", draftId).maybeSingle()
     ]);
     if (requestRow.error || !requestRow.data || draftRow.error || !draftRow.data || draftRow.data.request_id !== requestId) return reply(404, { ok: false, status: "held", reasons: ["That report version was not found."], dry_run: false }, started);
-    const assignedTeam = (role === "coordinator" && requestRow.data.assigned_coordinator_id === user.id) || (isReviewer && requestRow.data.assigned_reviewer_id === user.id);
+    const assignedTeam = isReviewer && requestRow.data.assigned_reviewer_id === user.id;
     const deliveredToRequester = requestRow.data.requester_id === user.id && releaseRow.data?.status === "delivered";
     if (!assignedTeam && !deliveredToRequester) return reply(403, { ok: false, status: "held", reasons: ["You can report only on your delivered report or a report assigned to you."], dry_run: false }, started);
     const inserted = await admin.from("mistake_reports").insert({ request_id: requestId, report_draft_id: draftId, reporter_id: user.id, note }).select("id").single();
@@ -106,13 +106,13 @@ export async function handleControls(request, body, admin, started) {
   }
 
   if (intent === "close_overdue") {
-    if (role !== "coordinator") return reply(403, { ok: false, status: "held", reasons: ["Only the team coordinator can close an overdue request."], dry_run: false }, started);
+    if (!isReviewer) return reply(403, { ok: false, status: "held", reasons: ["Only the assigned reviewer can close an overdue request."], dry_run: false }, started);
     const requestId = String(body.request_id || "");
     const reason = typeof body.reason === "string" ? body.reason.trim() : "";
     if (!/^[0-9a-f-]{36}$/i.test(requestId) || reason.length < 3 || reason.length > 1000) return reply(400, { ok: false, status: "held", reasons: ["Choose a request and enter a closure explanation of 3 to 1,000 characters."], dry_run: false }, started);
-    const requestRow = await admin.from("requests").select("id,assigned_coordinator_id,response_due_at").eq("id", requestId).maybeSingle();
+    const requestRow = await admin.from("requests").select("id,assigned_reviewer_id,response_due_at").eq("id", requestId).maybeSingle();
     if (requestRow.error || !requestRow.data) return reply(404, { ok: false, status: "held", reasons: ["That request was not found."], dry_run: false }, started);
-    if (requestRow.data.assigned_coordinator_id && requestRow.data.assigned_coordinator_id !== user.id) return reply(403, { ok: false, status: "held", reasons: ["Only the assigned coordinator can close this request."], dry_run: false }, started);
+    if (requestRow.data.assigned_reviewer_id !== user.id) return reply(403, { ok: false, status: "held", reasons: ["Only the assigned reviewer can close this request."], dry_run: false }, started);
     const closed = await admin.rpc("betbrief_close_overdue_request", { p_request_id: requestId, p_actor: user.id, p_reason: reason });
     if (closed.error || !closed.data?.ok) return reply(409, { ok: false, status: "held", reasons: ["The request is not overdue or its current status cannot be closed."], dry_run: false }, started);
     return reply(200, { ok: true, status: "closed", closure_kind: closed.data.closure_kind, dry_run: false }, started);

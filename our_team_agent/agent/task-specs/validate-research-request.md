@@ -5,7 +5,7 @@
 - **Task ID:** T02
 - **Task name:** Validate Research Request
 - **Task type:** Verify
-- **Task owner:** Team Jit coordinator, assigned to Purajit Ghosh or Akhil Satti.
+- **Task owner:** The automated validator; the assigned reviewer handles validation exceptions.
 
 ## 1. Task Description
 
@@ -36,7 +36,7 @@ The validator uses required-field checks, date parsing, and predefined lists. It
 - **Contents and format:** A team-maintained configuration containing required fields, accepted date format, NFL team names and aliases, supported analysis categories, and explicit prohibited-action options.
 - **Source:** Team Jit, maintained by Purajit Ghosh and Akhil Satti.
 
-- **If a required input is missing or invalid:** Missing or invalid request fields produce Request Correction Feedback for T01. If the request cannot be read or the validation configuration is missing or unusable, record a Validation Exception Record and notify the team coordinator. Do not forward an unvalidated request to T03.
+- **If a required input is missing or invalid:** Missing or invalid request fields produce Request Correction Feedback for T01. If the request cannot be read or the validation configuration is missing or unusable, record a Validation Exception Record for the assigned reviewer. Do not forward an unvalidated request to T03.
 
 ## 3. Outputs
 
@@ -58,8 +58,8 @@ The validator uses required-field checks, date parsing, and predefined lists. It
 
 - **Output name:** Validation Exception Record
 - **Contents and format:** A structured record containing the request ID when available, status Validation Failed — Technical Error, error details, timestamp, attempt count, and available request data.
-- **Next task or recipient:** Team coordinator responsible for T02.
-- **Complete when:** The coordinator receives the failure record and the request remains blocked from T03 pending resolution.
+- **Next task or recipient:** Assigned reviewer responsible for validation exceptions.
+- **Complete when:** The assigned reviewer receives the failure record and the request remains blocked from T03 pending resolution.
 
 ## 4. Planned Tools
 
@@ -73,5 +73,5 @@ The validator uses required-field checks, date parsing, and predefined lists. It
 - **Role in this task:** Check required fields, normalize accepted team aliases, parse the game date, and compare structured scope selections against the configured rules. Permissions are limited to reading the current request and validation configuration and writing its validation result. The tool cannot modify the user's research intent, retrieve matchup evidence, place bets, or release reports.
 - **Task timeout:** Maximum total elapsed time of 10 seconds, including any retry and waiting interval.
 - **Maximum retries:** 1.
-- **Retry only when:** A temporary file-read or file-write failure occurs and sufficient time remains. Wait one second before retrying. Use the same request ID and submission timestamp to identify the validation result, and check whether the result already exists before writing again. Do not automatically retry failed field checks or an invalid configuration. If the outcome of a write or handoff is uncertain, notify the coordinator rather than creating duplicate results.
-- **On timeout, exhausted retries, or an error that cannot be retried:** Record a Validation Exception Record and hand the case to the team coordinator. Keep the request blocked from T03. The coordinator may restore the required configuration or file access and arrange a new validation run. If the issue cannot be resolved within one business day, the coordinator records closure and delivers an explanation to the requester.
+- **Retry only when:** A temporary file-read or file-write failure occurs and sufficient time remains. Wait one second before retrying. Use the same request ID and submission timestamp to identify the validation result, and check whether the result already exists before writing again. Do not automatically retry failed field checks or an invalid configuration. If the outcome of a write or handoff is uncertain, notify the assigned reviewer rather than creating duplicate results.
+- **On timeout, exhausted retries, or an error that cannot be retried:** Record a Validation Exception Record for the assigned reviewer. Keep the request blocked from T03. The assigned reviewer may restore the required configuration or file access and arrange a new validation run. If the issue cannot be resolved within one business day, the assigned reviewer records closure and delivers an explanation to the requester.

@@ -5,7 +5,7 @@
 - **Task ID:** T04
 - **Task name:** Draft Research Report
 - **Task type:** Reason
-- **Task owner:** Team coordinator responsible for the report-drafting process.
+- **Task owner:** The requester may request a report draft; the assigned reviewer approves or returns it.
 
 ## 1. Task Description
 

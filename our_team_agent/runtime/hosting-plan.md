@@ -21,7 +21,7 @@ Use the tasks in our task specifications: `our_team_agent/agent/workflow-of-task
 
 ## Who can see or change what
 
-Requesters can view their own requests and delivered reports. The assigned Team Jit coordinator can access that request’s evidence and draft; only the assigned human reviewer can approve or release it. Research tools read approved public sources only and cannot access betting accounts or place bets.
+Requesters can view their own requests and delivered reports. The assigned human reviewer can access a request’s evidence and draft, authorize another research pass, close overdue requests, and approve or release a report. The only site roles are requester and reviewer; there is no separate coordinator role. Research tools read approved public sources only and cannot access betting accounts or place bets.
 
 ## External tools and applications
 

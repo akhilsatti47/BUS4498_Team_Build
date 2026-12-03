@@ -197,7 +197,7 @@ async function saveException(admin: SupabaseClient, id: string, userId: string, 
     request_id: id,
     requester_id: userId,
     error_code: code,
-    details: code === "timeout" ? "T02 exceeded its 10-second task limit." : "T02 could not save the request; it is blocked for coordinator review.",
+    details: code === "timeout" ? "T02 exceeded its 10-second task limit." : "T02 could not save the request; it is blocked for reviewer review.",
     attempt_count: attempts,
     request_fields: fields
   }, { onConflict: "request_id" });
@@ -216,7 +216,7 @@ async function handle(request: Request): Promise<Response> {
         : "Request validation is ready; odds research awaits its Supabase Secret.";
       return json(200, { ok: true, ready: true, message, statuses: STATUSES, ...usage(Date.now() - started) });
     } catch {
-      return json(200, { ok: true, ready: false, message: "Backend setup is incomplete; ask the team coordinator.", statuses: STATUSES, ...usage(Date.now() - started) });
+      return json(200, { ok: true, ready: false, message: "Backend setup is incomplete; ask the assigned reviewer.", statuses: STATUSES, ...usage(Date.now() - started) });
     }
   }
   if (request.method !== "POST") {
@@ -325,7 +325,7 @@ async function handle(request: Request): Promise<Response> {
     try { await saveException(admin, id, user.id, fields, errorCode, attempts); } catch { /* Failure stays blocked and is returned safely. */ }
     return json(503, {
       ok: false, request_id: id, status: "validation_failed",
-      reasons: ["The request could not be safely recorded. It is blocked for coordinator review."],
+      reasons: ["The request could not be safely recorded. It is blocked for reviewer review."],
       dry_run: false, ...usage(Date.now() - started)
     });
   }
@@ -346,7 +346,7 @@ Deno.serve(async (request) => {
     return json(500, {
       ok: false,
       status: "validation_failed",
-      reasons: ["An unexpected technical error stopped the request. It remains blocked for coordinator review."],
+      reasons: ["An unexpected technical error stopped the request. It remains blocked for reviewer review."],
       dry_run: false,
       ...usage(Date.now() - started)
     });

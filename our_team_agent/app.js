@@ -24,17 +24,13 @@ let client = null;
 let session = null;
 let correction = null;
 
-function canCoordinate() {
-  const role = session && session.user && session.user.app_metadata ? session.user.app_metadata.betbrief_role : "";
-  return role === "coordinator" || role === "reviewer";
-}
 function canReview() {
   return Boolean(session && session.user && session.user.app_metadata && session.user.app_metadata.betbrief_role === "reviewer");
 }
 function canResearchRequest(row) {
   return Boolean(session && session.user && session.user.app_metadata &&
-    session.user.app_metadata.betbrief_role === "coordinator" &&
-    (!row.assigned_coordinator_id || row.assigned_coordinator_id === session.user.id));
+    session.user.app_metadata.betbrief_role === "reviewer" &&
+    row.assigned_reviewer_id === session.user.id);
 }
 function canRequestReport(row) {
   return Boolean(session && session.user && row.requester_id === session.user.id &&
@@ -42,7 +38,6 @@ function canRequestReport(row) {
 }
 function canDraftRequest(row) {
   if (!session || !session.user || !session.user.app_metadata) return false;
-  if (session.user.app_metadata.betbrief_role === "coordinator") return row.assigned_coordinator_id === session.user.id;
   return session.user.app_metadata.betbrief_role === "reviewer" &&
     row.assigned_reviewer_id === session.user.id && row.status === "pending_review";
 }
@@ -56,7 +51,7 @@ function signedIn(value) {
   ui.signInPanel.classList.toggle("hidden", value);
   ui.appPanel.classList.toggle("hidden", !value);
   ui.signOut.classList.toggle("hidden", !value);
-  ui.teamControls.classList.toggle("hidden", !value || !canCoordinate());
+  ui.teamControls.classList.toggle("hidden", !value || !canReview());
   ui.sessionLabel.textContent = value ? "Signed-in research desk" : "Private research desk";
 }
 function fillTeams() {
@@ -79,7 +74,7 @@ function displayDate(value) {
   return parts.length === 3 ? parts[1] + "/" + parts[2] + "/" + parts[0] : value;
 }
 function statusLabel(value) {
-  const labels = { validated: "Validated", correction_required: "Needs correction", validation_failed: "Coordinator review", researching: "Research in progress", evidence_ready: "Evidence collected", held: "Held for review", pending_review: "Pending human review", revision_requested: "One more research pass approved", approved: "Approved · awaiting manual delivery", closed: "Closed", paused: "Paused" };
+  const labels = { validated: "Validated", correction_required: "Needs correction", validation_failed: "Reviewer review", researching: "Research in progress", evidence_ready: "Evidence collected", held: "Held for review", pending_review: "Pending human review", revision_requested: "One more research pass approved", approved: "Approved · awaiting manual delivery", closed: "Closed", paused: "Paused" };
   return labels[value] || value || "Unknown";
 }
 function addText(parent, tag, content, className) {
@@ -249,12 +244,12 @@ function renderRequests(rows, evidenceRows, releases) {
     const title = document.createElement("h3");
     title.className = "request-title";
     title.textContent = row.team_a + " vs. " + row.team_b;
-    if (canCoordinate()) title.title = "Request ID: " + row.id;
+    if (canReview()) title.title = "Request ID: " + row.id;
     const date = document.createElement("p");
     date.className = "request-date";
     date.textContent = displayDate(row.game_date) + " · " + (CATEGORIES[row.analysis_category] || "Research");
     text.append(title, date);
-    if (canCoordinate()) addText(text, "p", "Request ID: " + row.id, "request-date");
+    if (canReview()) addText(text, "p", "Request ID: " + row.id, "request-date");
     const badge = document.createElement("span");
     badge.className = "request-status";
     badge.dataset.status = row.status;
@@ -265,9 +260,9 @@ function renderRequests(rows, evidenceRows, releases) {
     if (row.response_due_at) {
       const due = new Date(row.response_due_at);
       const overdue = due.getTime() <= Date.now();
-      const dueText = row.deadline_kind === "requester_correction" ? "Requester correction due" : row.deadline_kind === "coordinator_exception" ? "Coordinator response due" : "Human review due";
+      const dueText = row.deadline_kind === "requester_correction" ? "Requester correction due" : row.deadline_kind === "coordinator_exception" ? "Reviewer response due" : "Human review due";
       addText(item, "p", dueText + ": " + due.toLocaleString() + (overdue ? " · OVERDUE" : ""), overdue ? "request-reasons" : "muted small");
-      if (overdue && row.deadline_kind && canCoordinate() && session.user.app_metadata.betbrief_role === "coordinator") {
+      if (overdue && row.deadline_kind && canReview() && row.assigned_reviewer_id === session.user.id) {
         const closeDue = document.createElement("button"); closeDue.className = "edit-request"; closeDue.type = "button"; closeDue.textContent = "Close overdue request with explanation";
         closeDue.addEventListener("click", async function() {
           const reason = window.prompt("Explain why this request is being closed after its one-business-day deadline:");
@@ -347,19 +342,19 @@ async function refreshRequests() {
   loading.textContent = "Loading your requests…";
   ui.requestList.replaceChildren(loading);
   const result = await client.from("requests")
-    .select("id, requester_id, contact_destination, team_a, team_b, game_date, analysis_category, status, current_revision, correction_feedback, validation_result, created_at, assigned_coordinator_id, assigned_reviewer_id, additional_pass_used, closure_reason,response_due_at,deadline_kind,closed_at,closure_kind")
+    .select("id, requester_id, contact_destination, team_a, team_b, game_date, analysis_category, status, current_revision, correction_feedback, validation_result, created_at, assigned_reviewer_id, additional_pass_used, closure_reason,response_due_at,deadline_kind,closed_at,closure_kind")
     .order("created_at", { ascending: false }).limit(25);
   if (result.error) {
     const error = document.createElement("p");
     error.className = "empty-state";
-    error.textContent = "Your requests could not be loaded. Refresh or ask the team coordinator.";
+    error.textContent = "Your requests could not be loaded. Refresh or ask the assigned reviewer.";
     ui.requestList.replaceChildren(error);
     return;
   }
   const ids = result.data.map(function(row) { return row.id; });
   let evidenceRows = [];
   let releaseRows = [];
-  if (ids.length && canCoordinate()) {
+  if (ids.length && canReview()) {
     const evidence = await client.from("research_evidence").select("request_id,evidence_key,source_name,source_url,fetched_at,provider_updated_at,result_status,content,limitation").in("request_id", ids).order("fetched_at", { ascending: true });
     if (!evidence.error) evidenceRows = evidence.data || [];
   }
@@ -461,7 +456,7 @@ function renderTeamControls(data) {
 }
 
 async function loadTeamControls() {
-  if (!client || !session || !canCoordinate()) return;
+  if (!client || !session || !canReview()) return;
   const result = await controlCall("get", {});
   if (!result.ok) { message(ui.controlsStatus, (result.reasons || ["Team settings could not be loaded."]).join(" "), "warning"); return; }
   message(ui.controlsStatus, "Settings are read on every agent run. Changes include a reason and audit entry.");
@@ -855,7 +850,7 @@ async function submitRequest(event) {
     } else if (result.status === "paused") {
       message(ui.requestStatus, "BetBrief is paused. A signed-in reviewer must resume it.", "warning");
     } else {
-      const reasons = Array.isArray(result.reasons) ? result.reasons.join(" ") : "Ask the team coordinator to review this request.";
+      const reasons = Array.isArray(result.reasons) ? result.reasons.join(" ") : "Ask the assigned reviewer to review this request.";
       message(ui.requestStatus, reasons || "The request could not be saved.", "error");
     }
   } catch {
@@ -874,7 +869,7 @@ async function signIn(event) {
     password: byId("login-password").value
   });
   if (result.error) {
-    message(ui.signInStatus, "Sign-in didn’t work. Check the account details or ask the team coordinator.", "error");
+    message(ui.signInStatus, "Sign-in didn’t work. Check the account details or ask the assigned reviewer.", "error");
     return;
   }
   session = result.data.session;

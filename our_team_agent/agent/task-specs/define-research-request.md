@@ -5,7 +5,7 @@
 - **Task ID:** T01
 - **Task name:** Define Research Request
 - **Task type:** Decide
-- **Task owner:** Research requester, with the team coordinator monitoring the response deadline.
+- **Task owner:** Research requester; the assigned reviewer handles overdue items.
 
 ## 1. Task Description
 
@@ -27,7 +27,7 @@ If T02 Validate Research Request returns a correction message, the requester rev
 - **Contents and format:** A structured message containing the existing request ID, missing or invalid fields, unsupported scope if applicable, and the corrections needed. This input is required only when a request is returned for correction.
 - **Source:** T02 Validate Research Request.
 
-- **If a required input is missing or invalid:** The requester supplies or corrects the information before forwarding the request. The task remains paused while awaiting the response. If correction feedback is unclear or unavailable, the team coordinator resolves the issue. If the response deadline expires, the team coordinator closes the run and notifies the requester.
+- **If a required input is missing or invalid:** The requester supplies or corrects the information before forwarding the request. The task remains paused while awaiting the response. If correction feedback is unclear or unavailable, the assigned reviewer resolves the issue. If the response deadline expires, the assigned reviewer closes the run and notifies the requester.
 
 ## 3. Outputs
 
@@ -51,8 +51,8 @@ If T02 Validate Research Request returns a correction message, the requester rev
 
 - **Output name:** Request Closure Record
 - **Contents and format:** A structured record containing the request ID, status Closed — Requester Response Deadline Expired, outstanding information, closure timestamp, and confirmation that a closure explanation was delivered.
-- **Next task or recipient:** Research requester and team coordinator.
-- **Complete when:** The team coordinator has recorded the unsuccessful closure and delivered an explanation to the requester. This output applies only when the response deadline expires.
+- **Next task or recipient:** Research requester and assigned reviewer.
+- **Complete when:** The assigned reviewer has recorded the unsuccessful closure and delivered an explanation to the requester. This output applies only when the response deadline expires.
 
 ## 4. Planned Tools
 
@@ -67,4 +67,4 @@ If T02 Validate Research Request returns a correction message, the requester rev
 - **Task timeout:** Human response deadline of one business day after the initial request is assigned or a correction message is delivered.
 - **Maximum retries:** Not applicable — manual task.
 - **Retry only when:** Not applicable.
-- **On timeout, exhausted retries, or an error that cannot be retried:** Record the outstanding information or file-entry error and notify the team coordinator. On deadline expiry, the coordinator completes the Request Closure Record and delivers the closure explanation. If saving or forwarding fails, the coordinator verifies whether the existing record was received before arranging another manual handoff. Do not forward an incomplete request as completed or create a duplicate request.
+- **On timeout, exhausted retries, or an error that cannot be retried:** Record the outstanding information or file-entry error and notify the assigned reviewer. On deadline expiry, the assigned reviewer completes the Request Closure Record and delivers the closure explanation. If saving or forwarding fails, the assigned reviewer verifies whether the existing record was received before arranging another manual handoff. Do not forward an incomplete request as completed or create a duplicate request.

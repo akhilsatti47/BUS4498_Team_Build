@@ -4,7 +4,7 @@
 
 - **Task ID:** T03
 - **Task name:** Research Matchup
-- **Task owner:** Team Jit research coordinator, assigned to Purajit Ghosh or Akhil Satti.
+- **Task owner:** The requester starts research; an assigned reviewer may authorize an additional pass.
 
 ## 1. Task Goal
 
