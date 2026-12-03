@@ -143,23 +143,33 @@ export async function handleDraft(request, body, admin, started) {
   const lessonsChecked = (lessonsResult.data || []).map((row) => ({ id: row.id, topic: row.topic, lesson: row.lesson, outcome: row.outcome, created_at: row.created_at }));
 
   const expectedMarket = oddsMarketForCategory(req.analysis_category);
-  const sourceRows = evidenceResult.data.map((row, index) => {
+  const sourceRows = [];
+  const sourceGaps = [];
+  for (const row of evidenceResult.data) {
     const marketMismatch = row.source_name === "the_odds_api" && row.content?.market !== expectedMarket;
     const mismatchReason = marketMismatch
       ? `This quote is for the ${row.content?.market || "unknown"} market, but the request asks for ${expectedMarket}; it cannot support this analysis.`
       : row.limitation;
-    return {
-      ref: "S" + (index + 1),
+    const resultStatus = marketMismatch ? "unavailable" : row.result_status;
+    if (resultStatus !== "available") {
+      sourceGaps.push({
+        source: row.source_name,
+        status: resultStatus,
+        limitation: mismatchReason || "The approved source did not return usable evidence."
+      });
+      continue;
+    }
+    sourceRows.push({
+      ref: "S" + (sourceRows.length + 1),
       source: row.source_name,
       url: row.source_url,
       retrieved_at: row.fetched_at,
       provider_updated_at: row.provider_updated_at,
-      result_status: marketMismatch ? "unavailable" : row.result_status,
-      findings: marketMismatch ? {} : row.content,
-      limitation: mismatchReason
-    };
-  });
-  const allowedRefs = new Set(sourceRows.filter((row) => row.result_status === "available").map((row) => row.ref));
+      result_status: "available",
+      findings: row.content
+    });
+  }
+  const allowedRefs = new Set(sourceRows.map((row) => row.ref));
   const versionQuery = await admin.from("report_drafts").select("draft_version")
     .eq("request_id", id).eq("research_pass", runResult.data.pass_no)
     .order("draft_version", { ascending: false }).limit(1).maybeSingle();
@@ -193,6 +203,7 @@ export async function handleDraft(request, body, admin, started) {
     },
     available_citation_refs: [...allowedRefs],
     evidence: sourceRows,
+    source_gaps: sourceGaps,
     reviewer_lessons: lessonsChecked
   };
   const instructions = [
@@ -204,8 +215,8 @@ export async function handleDraft(request, body, admin, started) {
     "In Matchup Takeaway, state a cautious research lean for the selected analysis category only when the available evidence supports one; otherwise say 'No clear lean' or 'Not enough evidence'. Give one or two brief reasons with citations. This is a summary of evidence, not a wager instruction.",
     "Only use odds in the takeaway when the odds market matches the requested category: game_winner uses h2h, spread uses spreads, and game_total uses totals. Each quote must name its sportsbook and provider update time. If the market or attribution does not match, say odds are not verified for this question and do not use them to support a lean.",
     "Put the report content under each heading. Keep each section brief enough to include all six headings; do not replace headings with bold labels or rename them.",
-    "Only cite IDs listed in available_citation_refs in the supplied JSON. Cite each factual statement using individual bracketed IDs such as [S1] [S2]; do not invent IDs or cite evidence whose result_status is not available.",
-    "If a source is stale, unattributed, unavailable, or limited, say so. Distinguish sourced facts from your interpretation.",
+    "Only cite IDs listed in available_citation_refs in the supplied JSON. These IDs refer only to available evidence. Cite each factual statement using individual bracketed IDs such as [S1] [S2]; never invent an ID.",
+    "source_gaps has no citeable IDs. You may summarize those gaps as limitations, but never cite a source gap or use it to support a factual conclusion. Distinguish sourced facts from your interpretation.",
     "Do not claim odds are current unless the source names the sportsbook and gives a provider update time.",
     "Keep the report concise and finish with: Status: Draft — Pending Human Review."
   ].join(" ");
