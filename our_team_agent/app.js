@@ -103,7 +103,19 @@ function evidenceTitle(row) {
   if (row.evidence_key === "the_odds_api" || String(row.evidence_key || "").startsWith("odds_")) return "Sportsbook odds";
   return titles[row.evidence_key] || "Matchup evidence";
 }
-function evidenceStatus(row) {
+function requestedOddsMarket(category) {
+  return category === "spread" ? "spreads" : category === "game_total" ? "totals" : "h2h";
+}
+function marketName(value) {
+  const names = { h2h: "game-winner", spreads: "point-spread", totals: "game-total" };
+  return names[value] || "unknown";
+}
+function oddsMarketMatches(row, category) {
+  return row.source_name !== "the_odds_api" || Boolean(row.content && row.content.market) && row.content.market === requestedOddsMarket(category);
+}
+function evidenceStatus(row, category) {
+  if (row.source_name === "the_odds_api" && !row.content?.market) return "Market unknown";
+  if (row.source_name === "the_odds_api" && !oddsMarketMatches(row, category)) return "Wrong market";
   if (row.result_status === "available") return "Available";
   if (row.result_status === "not_applicable") return "Not needed";
   if (row.result_status === "unavailable" && /skipped/i.test(String(row.limitation || ""))) return "Skipped";
@@ -131,7 +143,7 @@ function addEvidenceDetails(parent, label, values) {
   details.appendChild(list);
   parent.appendChild(details);
 }
-function renderEvidence(parent, rows) {
+function renderEvidence(parent, rows, category) {
   if (!rows || !rows.length) return;
   const section = document.createElement("section");
   section.className = "evidence-section";
@@ -146,8 +158,8 @@ function renderEvidence(parent, rows) {
     addText(heading, "strong", evidenceTitle(row), "evidence-title");
     addText(heading, "span", "Source: " + sourceName(row.source_name), "evidence-source");
     header.appendChild(heading);
-    const badge = addText(header, "span", evidenceStatus(row), "evidence-badge");
-    badge.dataset.status = row.result_status || "unknown";
+    const badge = addText(header, "span", evidenceStatus(row, category), "evidence-badge");
+    badge.dataset.status = row.source_name === "the_odds_api" && !oddsMarketMatches(row, category) ? "unverified" : row.result_status || "unknown";
     card.appendChild(header);
     const dates = [];
     if (row.fetched_at) dates.push("Retrieved " + shortDate(row.fetched_at));
@@ -196,7 +208,12 @@ function renderEvidence(parent, rows) {
       if (periods.length) addText(card, "p", periods.length + " forecast period(s) returned.", "evidence-summary");
       addEvidenceDetails(card, "View forecast periods", periods);
     }
-    if (row.limitation) addText(card, "p", row.limitation, "evidence-limitation");
+    if (row.source_name === "the_odds_api" && !oddsMarketMatches(row, category)) {
+      const mismatch = content.market
+        ? "These are " + marketName(content.market) + " odds, but this request asks for " + marketName(requestedOddsMarket(category)) + " analysis."
+        : "The returned odds do not identify their market, so they cannot be checked against this request.";
+      addText(card, "p", mismatch + " They are not used in the takeaway.", "evidence-limitation");
+    } else if (row.limitation) addText(card, "p", row.limitation, "evidence-limitation");
     const allowed = ["https://api.weather.gov/", "https://api.the-odds-api.com/v4/sports/americanfootball_nfl/", "https://api.sleeper.app/v1/players/nfl", "https://github.com/nflverse/nflverse-data/releases/", "https://release-assets.githubusercontent.com/"];
     if (typeof row.source_url === "string" && allowed.some(function(prefix) { return row.source_url.startsWith(prefix); })) {
       const link = document.createElement("a");
@@ -312,7 +329,7 @@ function renderRequests(rows, evidenceRows, releases) {
       draftButton.addEventListener("click", function() { startDraft(row, draftButton, item); });
       item.appendChild(draftButton);
     }
-    renderEvidence(item, evidenceByRequest[row.id]);
+    renderEvidence(item, evidenceByRequest[row.id], row.analysis_category);
     const release = releasesByRequest[row.id];
     if (release && (release.status === "delivered" || (canReview() && release.reviewer_id === session.user.id))) {
       renderRelease(item, row, release);
