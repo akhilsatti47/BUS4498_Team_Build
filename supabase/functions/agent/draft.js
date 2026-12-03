@@ -28,7 +28,11 @@ function extractText(payload) {
 }
 
 function citedIds(markdown) {
-  return [...new Set([...markdown.matchAll(/\[(S\d+)\]/g)].map((m) => m[1]))];
+  const refs = [];
+  for (const bracket of markdown.matchAll(/\[([^\]]+)\]/g)) {
+    for (const match of bracket[1].matchAll(/\bS\s*(\d+)\b/gi)) refs.push("S" + match[1]);
+  }
+  return [...new Set(refs)];
 }
 
 function missingRequiredSections(markdown) {
@@ -175,6 +179,7 @@ export async function handleDraft(request, body, admin, started) {
       question: req.research_question, analysis_category: req.analysis_category,
       research_pass: runResult.data.pass_no
     },
+    available_citation_refs: [...allowedRefs],
     evidence: sourceRows,
     reviewer_lessons: lessonsChecked
   };
@@ -185,7 +190,7 @@ export async function handleDraft(request, body, admin, started) {
     "Do not browse, call tools, invent statistics, predict guaranteed outcomes, or recommend a wager.",
     "Write exactly five Markdown level-two headings, in this order and spelled exactly as shown: ## Request Summary, ## Evidence, ## Analysis, ## Uncertainty, ## Sources.",
     "Put the report content under each heading. Keep each section brief enough to include all five headings; do not replace headings with bold labels or rename them.",
-    "Cite each factual statement with one or more exact available source references such as [S1]. Use only refs whose result_status is available.",
+    "Only cite IDs listed in available_citation_refs in the supplied JSON. Cite each factual statement using individual bracketed IDs such as [S1] [S2]; do not invent IDs or cite evidence whose result_status is not available.",
     "If a source is stale, unattributed, unavailable, or limited, say so. Distinguish sourced facts from your interpretation.",
     "Do not claim odds are current unless the source names the sportsbook and gives a provider update time.",
     "Keep the report concise and finish with: Status: Draft — Pending Human Review."
@@ -228,8 +233,12 @@ export async function handleDraft(request, body, admin, started) {
   const missingSections = missingRequiredSections(modelText);
   if (missingSections.length) return await saveFailure("The draft was missing required section headings: " + missingSections.join(", ") + ". It was held instead of being shown as complete.", model, inputTokens, outputTokens);
   const refs = citedIds(modelText);
-  if (!refs.length || refs.some((ref) => !allowedRefs.has(ref))) {
-    return await saveFailure("The draft did not cite only available sources, so it was held for a person.", model, inputTokens, outputTokens);
+  if (!refs.length) {
+    return await saveFailure("No readable source citations were found. The report needs citations such as [S1] so each factual claim can be checked.", model, inputTokens, outputTokens);
+  }
+  const unavailableRefs = refs.filter((ref) => !allowedRefs.has(ref));
+  if (unavailableRefs.length) {
+    return await saveFailure("The draft cited source reference(s) that were not marked available: " + unavailableRefs.join(", ") + ". Those claims were held for a person.", model, inputTokens, outputTokens);
   }
 
   const markdown = "# BetBrief Research Report\n\nRequest ID: " + id + "\n\nResearch pass: " + runResult.data.pass_no +

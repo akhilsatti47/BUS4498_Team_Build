@@ -93,48 +93,108 @@ function sourceName(value) {
   const names = { nflverse: "nflverse", sleeper: "Sleeper", the_odds_api: "The Odds API", weather_gov: "weather.gov" };
   return names[value] || "Approved source";
 }
+function evidenceTitle(row) {
+  const titles = {
+    nflverse_schedule: "Game schedule",
+    nflverse_team_stats: "Team statistics",
+    sleeper_injuries: "Player injury information",
+    weather_gov: "Game-day weather"
+  };
+  if (row.evidence_key === "the_odds_api" || String(row.evidence_key || "").startsWith("odds_")) return "Sportsbook odds";
+  return titles[row.evidence_key] || "Matchup evidence";
+}
+function evidenceStatus(row) {
+  if (row.result_status === "available") return "Available";
+  if (row.result_status === "not_applicable") return "Not needed";
+  if (row.result_status === "unavailable" && /skipped/i.test(String(row.limitation || ""))) return "Skipped";
+  if (row.result_status === "unavailable") return "Unavailable";
+  if (row.result_status === "unverified") return "Unverified";
+  return "Status unknown";
+}
+function shortDate(value) {
+  if (!value) return "time unavailable";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "time unavailable" : date.toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
+function teamDisplay(value) {
+  const names = { BUF: "Buffalo Bills", NE: "New England Patriots" };
+  return names[value] || value || "Team";
+}
+function addEvidenceDetails(parent, label, values) {
+  if (!values || !values.length) return;
+  const details = document.createElement("details");
+  details.className = "evidence-details";
+  addText(details, "summary", label, "evidence-details-toggle");
+  const list = document.createElement("ul");
+  list.className = "evidence-details-list";
+  values.forEach(function(value) { addText(list, "li", value); });
+  details.appendChild(list);
+  parent.appendChild(details);
+}
 function renderEvidence(parent, rows) {
   if (!rows || !rows.length) return;
   const section = document.createElement("section");
   section.className = "evidence-section";
-  addText(section, "h4", "Evidence collected", "evidence-heading");
+  addText(section, "h4", "Sources checked", "evidence-heading");
   rows.forEach(function(row) {
     const card = document.createElement("article");
     card.className = "evidence-item";
     const header = document.createElement("div");
     header.className = "evidence-top";
-    addText(header, "strong", sourceName(row.source_name), "evidence-source");
-    const badge = addText(header, "span", row.result_status || "unknown", "evidence-badge");
+    const heading = document.createElement("div");
+    heading.className = "evidence-heading-group";
+    addText(heading, "strong", evidenceTitle(row), "evidence-title");
+    addText(heading, "span", "Source: " + sourceName(row.source_name), "evidence-source");
+    header.appendChild(heading);
+    const badge = addText(header, "span", evidenceStatus(row), "evidence-badge");
     badge.dataset.status = row.result_status || "unknown";
     card.appendChild(header);
-    addText(card, "p", "Fetched " + (row.fetched_at ? new Date(row.fetched_at).toLocaleString() : "time unavailable"), "evidence-meta");
-    if (row.provider_updated_at) addText(card, "p", "Source updated " + new Date(row.provider_updated_at).toLocaleString(), "evidence-meta");
+    const dates = [];
+    if (row.fetched_at) dates.push("Retrieved " + shortDate(row.fetched_at));
+    if (row.provider_updated_at) dates.push("Source updated " + shortDate(row.provider_updated_at));
+    if (dates.length) addText(card, "p", dates.join(" · "), "evidence-meta");
     const content = row.content || {};
     if (row.evidence_key === "nflverse_schedule" && row.result_status === "available") {
-      addText(card, "p", [content.stadium, content.location, content.schedule_date, content.game_time].filter(Boolean).join(" · "), "evidence-summary");
+      const schedule = [content.schedule_date, content.game_time, content.stadium, content.location].filter(Boolean).join(" · ");
+      addText(card, "p", schedule || "The schedule matched this matchup.", "evidence-summary");
     } else if (row.evidence_key === "nflverse_team_stats" && Array.isArray(content.rows)) {
-      const stats = content.rows.slice(-8).map(function(item) {
-        const metrics = [item.epa != null ? "EPA " + item.epa : "", item.success_rate != null ? "success " + item.success_rate : ""].filter(Boolean).join(" · ");
-        return [item.team, "week " + item.week, metrics].filter(Boolean).join(" — ");
+      const weeksByTeam = {};
+      content.rows.forEach(function(item) {
+        const team = String(item.team || "");
+        weeksByTeam[team] = weeksByTeam[team] || [];
+        if (item.week != null) weeksByTeam[team].push(Number(item.week));
       });
-      if (stats.length) addText(card, "p", stats.join("; "), "evidence-summary");
-      addText(card, "p", "Season " + content.season + (content.week_range ? " · weeks " + content.week_range : ""), "evidence-meta");
+      const teamSummary = Object.keys(weeksByTeam).map(function(team) {
+        return teamDisplay(team) + ": weeks " + Array.from(new Set(weeksByTeam[team])).sort(function(a, b) { return a - b; }).join(", ");
+      });
+      const range = content.week_range ? "Weeks " + content.week_range : "weekly records";
+      addText(card, "p", "Season " + content.season + " · " + (content.sample_size || content.rows.length) + " weekly team records · " + range, "evidence-summary");
+      if (teamSummary.length) addText(card, "p", teamSummary.join(". ") + ".", "evidence-summary");
+      const stats = content.rows.map(function(item) {
+        const metrics = [item.epa != null ? "EPA " + item.epa : "", item.success_rate != null ? "success " + item.success_rate : ""].filter(Boolean).join(" · ");
+        return [teamDisplay(item.team), "week " + item.week, metrics].filter(Boolean).join(" — ");
+      });
+      addEvidenceDetails(card, "View weekly statistics", stats);
     } else if (row.evidence_key === "sleeper_injuries" && Array.isArray(content.players)) {
       const players = content.players.slice(0, 12).map(function(player) {
         return [player.name, player.team, player.position, player.injury_status, player.practice_participation, player.news_updated].filter(Boolean).join(" · ");
       });
-      addText(card, "p", players.length ? players.join("; ") : String(content.notice || "No injury details returned."), "evidence-summary");
+      addText(card, "p", players.length ? players.length + " player record(s) returned." : String(content.notice || "No injury details returned."), "evidence-summary");
+      addEvidenceDetails(card, "View player records", players);
       if (content.notice) addText(card, "p", content.notice, "evidence-meta");
     } else if (row.source_name === "the_odds_api" && Array.isArray(content.bookmakers)) {
       const books = content.bookmakers.slice(0, 8).map(function(book) {
         const outcomes = Array.isArray(book.outcomes) ? book.outcomes.map(function(outcome) { return outcome.name + " " + outcome.price + (outcome.point != null ? " (" + outcome.point + ")" : ""); }).join(", ") : "";
         return [book.bookmaker, book.last_update, outcomes].filter(Boolean).join(" · ");
       });
-      addText(card, "p", books.length ? books.join("; ") : "No matching, attributed quote was returned.", "evidence-summary");
+      const bookNames = content.bookmakers.slice(0, 8).map(function(book) { return book.bookmaker; }).filter(Boolean);
+      addText(card, "p", bookNames.length ? "Quotes returned by " + bookNames.length + " sportsbook(s): " + bookNames.join(", ") + "." : "No matching, attributed quote was returned.", "evidence-summary");
+      addEvidenceDetails(card, "View prices and update times", books);
       if (content.credits_remaining != null) addText(card, "p", "Provider reports " + content.credits_remaining + " credits remaining.", "evidence-meta");
     } else if (row.source_name === "weather_gov" && Array.isArray(content.periods)) {
       const periods = content.periods.map(function(period) { return [period.startTime, period.shortForecast, period.temperature + "°" + period.temperatureUnit, period.windSpeed + " " + period.windDirection].filter(Boolean).join(" · "); });
-      if (periods.length) addText(card, "p", periods.join("; "), "evidence-summary");
+      if (periods.length) addText(card, "p", periods.length + " forecast period(s) returned.", "evidence-summary");
+      addEvidenceDetails(card, "View forecast periods", periods);
     }
     if (row.limitation) addText(card, "p", row.limitation, "evidence-limitation");
     const allowed = ["https://api.weather.gov/", "https://api.the-odds-api.com/v4/sports/americanfootball_nfl/", "https://api.sleeper.app/v1/players/nfl", "https://github.com/nflverse/nflverse-data/releases/", "https://release-assets.githubusercontent.com/"];
