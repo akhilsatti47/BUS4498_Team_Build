@@ -36,6 +36,10 @@ function canResearchRequest(row) {
     session.user.app_metadata.betbrief_role === "coordinator" &&
     (!row.assigned_coordinator_id || row.assigned_coordinator_id === session.user.id));
 }
+function canRequestReport(row) {
+  return Boolean(session && session.user && row.requester_id === session.user.id &&
+    ["validated", "evidence_ready"].includes(row.status));
+}
 function canDraftRequest(row) {
   if (!session || !session.user || !session.user.app_metadata) return false;
   if (session.user.app_metadata.betbrief_role === "coordinator") return row.assigned_coordinator_id === session.user.id;
@@ -223,6 +227,14 @@ function renderRequests(rows, evidenceRows, releases) {
       edit.addEventListener("click", function() { startCorrection(row); });
       item.appendChild(edit);
     }
+    if (canRequestReport(row)) {
+      const report = document.createElement("button");
+      report.className = "edit-request research-request";
+      report.type = "button";
+      report.textContent = row.status === "evidence_ready" ? "Finish my report" : "Get my report";
+      report.addEventListener("click", function() { runOnDemandReport(row, report); });
+      item.appendChild(report);
+    }
     if ((row.status === "validated" || row.status === "revision_requested") && canResearchRequest(row)) {
       const research = document.createElement("button");
       research.className = "edit-request research-request";
@@ -258,7 +270,7 @@ async function refreshRequests() {
   loading.textContent = "Loading your requests…";
   ui.requestList.replaceChildren(loading);
   const result = await client.from("requests")
-    .select("id, contact_destination, team_a, team_b, game_date, analysis_category, status, current_revision, correction_feedback, validation_result, created_at, assigned_coordinator_id, assigned_reviewer_id, additional_pass_used, closure_reason,response_due_at,deadline_kind,closed_at,closure_kind")
+    .select("id, requester_id, contact_destination, team_a, team_b, game_date, analysis_category, status, current_revision, correction_feedback, validation_result, created_at, assigned_coordinator_id, assigned_reviewer_id, additional_pass_used, closure_reason,response_due_at,deadline_kind,closed_at,closure_kind")
     .order("created_at", { ascending: false }).limit(25);
   if (result.error) {
     const error = document.createElement("p");
@@ -438,6 +450,54 @@ async function startDraft(row, button, parent) {
   } finally {
     button.disabled = false;
     button.textContent = row.status === "pending_review" ? "Open saved draft" : row.status === "held" ? "Retry or check draft" : "Draft report";
+  }
+}
+async function runOnDemandReport(row, button) {
+  if (!client || !session || !row || row.requester_id !== session.user.id) return;
+  const current = await client.auth.getSession();
+  const token = current.data && current.data.session ? current.data.session.access_token : "";
+  if (!token) { message(ui.requestStatus, "Your sign-in expired. Please sign in again.", "warning"); return; }
+  if (button) {
+    button.disabled = true;
+    button.textContent = row.status === "evidence_ready" ? "Preparing report…" : "Gathering evidence…";
+  }
+  const headers = { "Content-Type": "application/json", "apikey": SUPABASE_PUBLISHABLE_KEY, "x-betbrief-user-token": token };
+  try {
+    if (row.status === "validated") {
+      message(ui.requestStatus, "BetBrief is gathering approved sources for your request…", "success");
+      const researchResponse = await fetch(AGENT_URL, {
+        method: "POST", headers,
+        body: JSON.stringify({ action: "research", request_id: row.id, pass_no: 1 })
+      });
+      const research = await researchResponse.json();
+      if (research.status !== "completed") {
+        const reasons = Array.isArray(research.reasons) ? research.reasons.join(" ") : "Research could not be completed.";
+        message(ui.requestStatus, research.status === "paused" ? "BetBrief is paused. A reviewer must resume it." : reasons, research.status === "held" || research.status === "paused" ? "warning" : "error");
+        await refreshRequests();
+        return;
+      }
+    }
+    message(ui.requestStatus, "Evidence is ready. BetBrief is preparing a sourced draft for human review…", "success");
+    const draftResponse = await fetch(AGENT_URL, {
+      method: "POST", headers,
+      body: JSON.stringify({ action: "draft", request_id: row.id })
+    });
+    const draft = await draftResponse.json();
+    if (draft.status === "pending_review") {
+      message(ui.requestStatus, "Your draft is ready and waiting for a human reviewer. It will appear here after approval.", "success");
+    } else {
+      const reasons = Array.isArray(draft.reasons) ? draft.reasons.join(" ") : "The report could not be prepared.";
+      message(ui.requestStatus, reasons, draft.status === "held" || draft.status === "draft_failed" ? "warning" : "error");
+    }
+    await refreshRequests();
+  } catch {
+    message(ui.requestStatus, "Connection problem. Refresh Research activity before retrying; the run may already be recorded.", "warning");
+    await refreshRequests();
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = row.status === "evidence_ready" ? "Finish my report" : "Get my report";
+    }
   }
 }
 async function reviewCall(row, intent, draftId, button) {
@@ -669,9 +729,9 @@ async function submitRequest(event) {
     });
     const result = await response.json();
     if (result.status === "validated") {
-      message(ui.requestStatus, "Request validated and saved. Gather evidence from its card in Research activity.", "success");
+      message(ui.requestStatus, "Request validated. BetBrief will gather evidence and prepare a draft for human review.", "success");
       resetCorrection();
-      await refreshRequests();
+      await runOnDemandReport({ id: result.request_id || requestId, requester_id: session.user.id, status: "validated" }, null);
     } else if (result.status === "correction_required") {
       message(ui.requestStatus, "This request needs a correction. See the reason in Research activity.", "warning");
       resetCorrection();
