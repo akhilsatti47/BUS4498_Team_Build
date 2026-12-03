@@ -1,6 +1,6 @@
-const MODEL = "gpt-6-luna";
-const TEST_MODELS = new Set(["gpt-6-luna", "gpt-6-sol"]);
-const API_URL = "https://api.openai.com/v1/responses";
+const MODEL = "claude-haiku-4-5-20251001";
+const TEST_MODELS = new Set(["claude-haiku-4-5-20251001", "claude-sonnet-5"]);
+const API_URL = "https://api.anthropic.com/v1/messages";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "content-type, apikey, x-betbrief-user-token",
@@ -20,14 +20,11 @@ function roleOf(user) {
 }
 
 function extractText(payload) {
-  const parts = [];
-  for (const item of payload?.output || []) {
-    if (item.type !== "message") continue;
-    for (const part of item.content || []) {
-      if (part.type === "output_text" && typeof part.text === "string") parts.push(part.text);
-    }
-  }
-  return parts.join("\n").trim();
+  return (payload?.content || [])
+    .filter((part) => part.type === "text" && typeof part.text === "string")
+    .map((part) => part.text)
+    .join("\n")
+    .trim();
 }
 
 function citedIds(markdown) {
@@ -44,7 +41,7 @@ export async function handleDraft(request, body, admin, started) {
   const dryRun = body.dry_run === true;
   const model = dryRun && typeof body.model === "string" && TEST_MODELS.has(body.model) ? body.model : MODEL;
   if (body.model !== undefined && (!dryRun || !TEST_MODELS.has(String(body.model)))) {
-    return reply(400, { ok: false, status: "held", reasons: ["Only GPT-6 Luna or GPT-6 Sol may be selected for a dry-run comparison."], dry_run: dryRun }, started);
+    return reply(400, { ok: false, status: "held", reasons: ["Only Claude Haiku 4.5 or Claude Sonnet 5 may be selected for a dry-run comparison."], dry_run: dryRun }, started);
   }
   const id = typeof body.request_id === "string" && /^[0-9a-f-]{36}$/i.test(body.request_id) ? body.request_id : "";
   if (!id) return reply(400, { ok: false, status: "held", reasons: ["A valid request ID is required."], dry_run: dryRun }, started);
@@ -140,7 +137,7 @@ export async function handleDraft(request, body, admin, started) {
     .order("draft_version", { ascending: false }).limit(1).maybeSingle();
   if (versionQuery.error) return reply(503, { ok: false, status: "held", reasons: ["The draft version could not be reserved safely."], dry_run: dryRun }, started);
   const version = (versionQuery.data?.draft_version || 0) + 1;
-  const key = Deno.env.get("OPENAI_API_KEY");
+  const key = Deno.env.get("ANTHROPIC_API_KEY");
 
   const saveFailure = async (reason, model, inputTokens = null, outputTokens = null) => {
     if (!dryRun) {
@@ -155,7 +152,7 @@ export async function handleDraft(request, body, admin, started) {
       usage: { model: model || "none", input_tokens: inputTokens || 0, output_tokens: outputTokens || 0 } }, started);
   };
 
-  if (!key) return await saveFailure("OpenAI is not configured. Add OPENAI_API_KEY in Supabase Edge Function Secrets; no key was requested or saved by this app.", model);
+  if (!key) return await saveFailure("Claude is not configured. Add ANTHROPIC_API_KEY in Supabase Edge Function Secrets; no key was requested or saved by this app.", model);
   if (!sourceRows.some((row) => row.result_status === "available")) {
     return await saveFailure("No usable source findings were available for a sourced report.", model);
   }
@@ -186,7 +183,7 @@ export async function handleDraft(request, body, admin, started) {
   for (let attempt = 0; attempt < 2 && Date.now() - started < 55000; attempt++) {
     const reserved = await admin.rpc("betbrief_reserve_ai_draft_run", { p_usage_date: new Date().toISOString().slice(0, 10) });
     if (reserved.error || reserved.data !== true) {
-      failure = "The daily limit of 10 OpenAI draft calls has been reached or its counter could not be checked safely.";
+      failure = "The daily limit of 10 report drafts has been reached or its counter could not be checked safely.";
       break;
     }
     const controller = new AbortController();
@@ -194,18 +191,18 @@ export async function handleDraft(request, body, admin, started) {
     try {
       const response = await fetch(API_URL, {
         method: "POST", signal: controller.signal,
-        headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
-        body: JSON.stringify({ model, instructions, input: JSON.stringify(packageForModel), max_output_tokens: 1800, store: false })
+        headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
+        body: JSON.stringify({ model, system: instructions, messages: [{ role: "user", content: JSON.stringify(packageForModel) }], max_tokens: 1800 })
       });
       if (response.ok) { data = await response.json(); break; }
-      failure = response.status === 401 ? "OpenAI rejected the configured key. Check the Supabase secret and provider account." : "OpenAI could not complete the draft. The request remains held for a person.";
+      failure = response.status === 401 ? "Anthropic rejected the configured key. Check the Supabase secret and provider account." : "Claude could not complete the draft. The request remains held for a person.";
       if ((response.status === 429 || response.status >= 500) && attempt === 0 && Date.now() - started < 52000) {
         await new Promise((resolve) => setTimeout(resolve, 2000));
         continue;
       }
       break;
     } catch {
-      failure = "The OpenAI request timed out or could not connect. The request remains held for a person.";
+      failure = "The Claude request timed out or could not connect. The request remains held for a person.";
       if (attempt === 0 && Date.now() - started < 52000) { await new Promise((resolve) => setTimeout(resolve, 2000)); continue; }
       break;
     } finally { clearTimeout(timer); }

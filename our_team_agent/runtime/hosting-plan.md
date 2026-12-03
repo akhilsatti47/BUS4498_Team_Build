@@ -31,6 +31,7 @@ Requesters can view their own requests and delivered reports. The assigned Team 
 | 2 | The Odds API | Reads NFL odds for the requested market and US region, including sportsbook and update time | Makes read-only HTTPS requests and saves each response for reuse; stay within the free plan’s 500-credit monthly allowance; no paid usage | Public odds; API key | API key stored only in Supabase Secrets |
 | 3 | Sleeper API | Reads NFL player injury statuses | Reads the full NFL players list at most once per day and saves the snapshot for reuse | Public player status data | No key |
 | 4 | nflverse data on GitHub | Reads published NFL team and player statistics files | Reads and saves the selected release/file with its source and update information | Public | No key |
+| 5 | Anthropic Claude API | Drafts a sourced report from the saved evidence and reviewer lessons | Uses Claude Haiku 4.5 through the Messages API; no web browsing or external tools; maximum 10 drafts per day | Request details, public evidence, and reviewer lessons; API key | `ANTHROPIC_API_KEY` stored only in Supabase Secrets; use the team's existing Anthropic credits |
 
 The code may request URLs only from the approved source URL allowlist in `runtime/permissions-plan.md`, including validating each redirect before following it.
 
