@@ -268,6 +268,10 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px
 .report-preview p { color: var(--muted); font-size: 14px; line-height: 1.55; }
 .report-content { max-height: 560px; overflow: auto; padding: 15px; border: 1px solid #dfe7de; border-radius: 9px; background: #fff; color: var(--ink); font: 13px/1.65 "DM Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .review-controls { display: grid; justify-items: start; gap: 8px; margin-top: 13px; padding-top: 13px; border-top: 1px solid var(--line); }
+.review-reason-form { display: grid; gap: 9px; width: min(100%, 560px); margin-top: 8px; padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: #f8faf6; }
+.review-reason-form label { display: grid; gap: 7px; color: var(--forest-dark); font-size: 13px; font-weight: 750; }
+.review-reason-form textarea { width: 100%; min-height: 76px; }
+.review-reason-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .team-controls { margin-top: 18px; }
 .control-block { display: grid; justify-items: start; gap: 10px; padding: 17px 0; border-top: 1px solid var(--line); }
 .control-block h3 { margin: 0; }

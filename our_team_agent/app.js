@@ -577,13 +577,10 @@ async function runOnDemandReport(row, button) {
     }
   }
 }
-async function reviewCall(row, intent, draftId, button) {
+async function reviewCall(row, intent, draftId, button, reasonValue = "") {
   if (!client || !session || !canReview()) return null;
-  let reason = "";
+  const reason = String(reasonValue).trim();
   if (["approve", "request_research", "close", "delivery_failed"].includes(intent)) {
-    reason = window.prompt("Type a short reason for this review decision:");
-    if (reason === null) return null;
-    reason = reason.trim();
     if (reason.length < 3) {
       message(ui.requestStatus, "Enter a short reason before recording this decision.", "warning");
       return null;
@@ -610,6 +607,48 @@ async function reviewCall(row, intent, draftId, button) {
   } finally {
     if (button) button.disabled = false;
   }
+}
+function addReviewReasonForm(parent, row, intent, draftId, trigger) {
+  const labels = {
+    approve: "Reason for approving this report",
+    request_research: "What should the next research pass check?",
+    close: "Why are you closing this review?",
+    delivery_failed: "What went wrong with delivery?"
+  };
+  const form = document.createElement("div");
+  form.className = "review-reason-form";
+  const label = document.createElement("label");
+  label.textContent = labels[intent] || "Reason for this decision";
+  const reason = document.createElement("textarea");
+  reason.rows = 3;
+  reason.maxLength = 500;
+  reason.placeholder = "Type at least a few words";
+  reason.setAttribute("aria-label", label.textContent);
+  label.appendChild(reason);
+  const actions = document.createElement("div");
+  actions.className = "review-reason-actions";
+  const confirm = document.createElement("button");
+  confirm.className = intent === "approve" ? "primary-button" : "edit-request";
+  confirm.type = "button";
+  confirm.textContent = intent === "approve" ? "Confirm approval" : intent === "request_research" ? "Submit research request" : "Submit decision";
+  confirm.addEventListener("click", async function() {
+    if (reason.value.trim().length < 3) {
+      message(ui.requestStatus, "Enter a short reason before recording this decision.", "warning");
+      reason.focus();
+      return;
+    }
+    const result = await reviewCall(row, intent, draftId, confirm, reason.value);
+    if (result?.ok) form.remove();
+  });
+  const cancel = document.createElement("button");
+  cancel.className = "edit-request";
+  cancel.type = "button";
+  cancel.textContent = "Cancel";
+  cancel.addEventListener("click", function() { form.remove(); trigger.disabled = false; });
+  actions.append(confirm, cancel);
+  form.append(label, actions);
+  parent.appendChild(form);
+  reason.focus();
 }
 function renderReviewControls(parent, row) {
   const section = document.createElement("section");
@@ -651,14 +690,14 @@ function renderReviewControls(parent, row) {
         approve.className = "primary-button";
         approve.type = "button";
         approve.textContent = "Approve report";
-        approve.addEventListener("click", function() { reviewCall(row, "approve", result.draft.id, approve); });
+        approve.addEventListener("click", function() { approve.disabled = true; addReviewReasonForm(section, row, "approve", result.draft.id, approve); });
         section.appendChild(approve);
         if (!row.additional_pass_used) {
           const revise = document.createElement("button");
           revise.className = "edit-request";
           revise.type = "button";
           revise.textContent = "Request one more research pass";
-          revise.addEventListener("click", function() { reviewCall(row, "request_research", result.draft.id, revise); });
+          revise.addEventListener("click", function() { revise.disabled = true; addReviewReasonForm(section, row, "request_research", result.draft.id, revise); });
           section.appendChild(revise);
         }
       } else if (result.release && result.release.content_markdown) {
@@ -670,7 +709,7 @@ function renderReviewControls(parent, row) {
           revise.className = "edit-request";
           revise.type = "button";
           revise.textContent = "Request one more research pass";
-          revise.addEventListener("click", function() { reviewCall(row, "request_research", null, revise); });
+          revise.addEventListener("click", function() { revise.disabled = true; addReviewReasonForm(section, row, "request_research", null, revise); });
           section.appendChild(revise);
         }
       }
@@ -678,7 +717,7 @@ function renderReviewControls(parent, row) {
       close.className = "edit-request";
       close.type = "button";
       close.textContent = "Close with explanation";
-      close.addEventListener("click", function() { reviewCall(row, "close", result.draft ? result.draft.id : null, close); });
+      close.addEventListener("click", function() { close.disabled = true; addReviewReasonForm(section, row, "close", result.draft ? result.draft.id : null, close); });
       section.appendChild(close);
     });
     section.appendChild(open);
@@ -737,7 +776,7 @@ function renderRelease(parent, row, release) {
     failed.className = "edit-request";
     failed.type = "button";
     failed.textContent = "Record delivery problem";
-    failed.addEventListener("click", function() { reviewCall(row, "delivery_failed", release.report_draft_id, failed); });
+    failed.addEventListener("click", function() { failed.disabled = true; addReviewReasonForm(section, row, "delivery_failed", release.report_draft_id, failed); });
     section.append(delivered, failed);
   }
   if (release.delivery_failure_reason) addText(section, "p", "Delivery issue: " + release.delivery_failure_reason, "request-reasons");
