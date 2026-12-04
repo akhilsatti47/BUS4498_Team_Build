@@ -18,7 +18,8 @@ const ui = {
   teamA: byId("team-a"), teamB: byId("team-b"), gameDate: byId("game-date"), category: byId("analysis-category"),
   question: byId("research-question"), contact: byId("contact-destination"), requestStatus: byId("request-status"),
   requestList: byId("request-list"), refresh: byId("refresh-requests"), teamControls: byId("team-controls"),
-  controlsContent: byId("controls-content"), controlsStatus: byId("controls-status"), refreshControls: byId("refresh-controls")
+  controlsContent: byId("controls-content"), controlsStatus: byId("controls-status"), refreshControls: byId("refresh-controls"),
+  themeToggle: byId("theme-toggle")
 };
 let client = null;
 let session = null;
@@ -46,6 +47,13 @@ function message(element, text, tone) {
   element.textContent = text || "";
   if (tone) element.dataset.tone = tone;
   else delete element.dataset.tone;
+}
+function applyTheme(theme) {
+  const dark = theme === "dark";
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  ui.themeToggle.textContent = dark ? "Light mode" : "Dark mode";
+  ui.themeToggle.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+  ui.themeToggle.setAttribute("aria-pressed", String(dark));
 }
 function signedIn(value) {
   ui.signInPanel.classList.toggle("hidden", value);
@@ -886,6 +894,14 @@ async function signOut() {
   renderRequests([]);
 }
 async function initialize() {
+  let savedTheme = "light";
+  try { savedTheme = localStorage.getItem("betbrief-theme") === "dark" ? "dark" : "light"; } catch {}
+  applyTheme(savedTheme);
+  ui.themeToggle.addEventListener("click", function() {
+    const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    applyTheme(nextTheme);
+    try { localStorage.setItem("betbrief-theme", nextTheme); } catch {}
+  });
   fillTeams();
   if (!window.supabase || typeof window.supabase.createClient !== "function") {
     ui.setupBanner.classList.remove("hidden");
