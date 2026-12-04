@@ -230,8 +230,8 @@ async function handle(request: Request): Promise<Response> {
     return json(400, { ok: false, status: "correction_required", reasons: ["Send the request fields as JSON."], dry_run: false, ...usage(Date.now() - started) });
   }
   const dryRun = body.dry_run === true;
-  if (body.model !== undefined && (!dryRun || body.action !== "draft" || !["gpt-6-luna", "gpt-6-sol", "claude-haiku-4-5-20251001", "claude-sonnet-5", "claude-haiku-5-5", "claude-sonnet-5-5"].includes(String(body.model)))) {
-    return json(400, { ok: false, status: "validation_failed", reasons: ["A model override is allowed only for a dry-run draft, and only GPT-6 Luna or GPT-6 Sol is allowed."], dry_run: dryRun, ...usage(Date.now() - started) });
+  if (body.model !== undefined && (!dryRun || !["gpt-6-luna", "gpt-6-sol", "claude-haiku-4-5-20251001", "claude-sonnet-5", "claude-haiku-5-5", "claude-sonnet-5-5"].includes(String(body.model)))) {
+    return json(400, { ok: false, status: "validation_failed", reasons: ["A model override is allowed only in test mode and only for an allowlisted model."], dry_run: dryRun, ...usage(Date.now() - started) });
   }
 
   const deadline = started + (body.action === "research" ? 180000 : body.action === "draft" ? 60000 : 10000);
